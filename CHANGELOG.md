@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-08
+
 ### Added
 - **Setting "Allow paid quota upgrades", off by default.** When the monitor quota
   is full and automatic upgrades are switched on, uptimeify no longer buys the
