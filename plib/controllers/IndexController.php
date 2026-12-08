@@ -83,8 +83,6 @@ class IndexController extends pm_Controller_Action
             try {
                 Modules_Uptimeify_Sync_DomainSyncService::create()->enable($domain, $choice, $package !== '' ? $package : null);
                 $this->_status->addMessage('info', $this->lmsg('dashboard.enabled', ['domain' => $domain]));
-            } catch (Modules_Uptimeify_Api_Exception_QuotaExceededException) {
-                $this->_status->addMessage('error', $this->lmsg('error.quota'));
             } catch (Modules_Uptimeify_Api_Exception_ApiException $e) {
                 $this->_status->addMessage('error', $e->getMessage());
             }

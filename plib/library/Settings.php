@@ -22,6 +22,7 @@ class Modules_Uptimeify_Settings
     public const KEY_CHECK_INTERVAL  = 'defaultCheckInterval';
     public const KEY_MONITORING_TYPE = 'defaultMonitoringType';
     public const KEY_DNSBL_ENABLED   = 'dnsblEnabled';
+    public const KEY_ALLOW_PAID_QUOTA = 'allowPaidQuotaUpgrade';
     public const KEY_MAPPING         = 'domainMapping';
     public const KEY_CLIENT_MAP      = 'clientCustomerMap';
     public const KEY_IGNORED         = 'ignoredDomains';
@@ -171,6 +172,19 @@ class Modules_Uptimeify_Settings
     public static function setDnsblEnabled(bool $enabled): void
     {
         pm_Settings::set(self::KEY_DNSBL_ENABLED, $enabled ? '1' : '');
+    }
+
+    /**
+     * Consent to a paid quota upgrade. Raises the bill, so it is off until an admin ticks it.
+     */
+    public static function isPaidQuotaUpgradeAllowed(): bool
+    {
+        return (bool) pm_Settings::get(self::KEY_ALLOW_PAID_QUOTA, false);
+    }
+
+    public static function setPaidQuotaUpgradeAllowed(bool $allowed): void
+    {
+        pm_Settings::set(self::KEY_ALLOW_PAID_QUOTA, $allowed ? '1' : '');
     }
 
     /**

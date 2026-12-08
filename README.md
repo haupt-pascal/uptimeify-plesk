@@ -36,8 +36,10 @@ inside Plesk; the extension only talks to the uptimeify REST API.
   for new domains.
 - **Quota handling** — a `403` whose error envelope carries a monitor quota
   `data.code` (`activeMonitorLimitReached`, `monitorQuotaReached`,
-  `monitorQuotaNoHigherTier`) is caught and shown as an upgrade prompt instead
-  of a hard error. The DNSBL IP limit (`generic` with `Active IP limit reached…`)
+  `monitorQuotaNoHigherTier`, `paidQuotaUpgradeNotAuthorized`) is caught and
+  shown as an upgrade prompt instead of a hard error. The extension only agrees
+  to a paid quota upgrade when **Allow paid quota upgrades** is ticked in
+  Settings (off by default). The DNSBL IP limit (`generic` with `Active IP limit reached…`)
   is classified as quota too, but ignored during the best-effort server IP
   registration.
 - **Clear limit errors** — a `403` with `targetHostMonitorLimitReached`,

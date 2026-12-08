@@ -87,6 +87,8 @@ $messages = [
     'settings.scheduleWarning'  => 'Saved, but the scheduled task could not be updated: %%error%%',
     'settings.dnsbl'            => 'Also monitor the server IP for blacklists (DNSBL)',
     'settings.dnsblHint'        => 'Registers the server IP per customer for blacklist monitoring. Included in your package — limited only by its IP quota.',
+    'settings.allowPaidQuota'     => 'Allow paid quota upgrades (raises your bill)',
+    'settings.allowPaidQuotaHint' => 'When your monitor quota is full and automatic upgrades are switched on at uptimeify.io, new monitors move your organization to the next, more expensive tier. This also applies to the background sync. Off: no more monitors are created instead.',
     'settings.brandName'        => 'Brand name (white-label)',
     'settings.brandNameHint'    => 'Shown on the Plesk home-page widget and page titles instead of “Uptimeify”. Leave blank for the default.',
     'settings.choose'           => '— choose —',
@@ -98,6 +100,7 @@ $messages = [
 
     'error.unauthorized' => 'Your API token was rejected. Open Settings to re-connect.',
     'error.quota'        => 'Limit reached! Your uptimeify plan does not allow more monitors. Upgrade your plan.',
+    'error.paidQuota'    => 'Your monitor quota is full and the next tier costs more, so no monitor was created. To accept the higher price, tick “Allow paid quota upgrades” in Settings; otherwise remove a monitor first. Details: %%detail%%',
     'error.missingParams' => 'Missing required parameters.',
     'error.api.targetHostMonitorLimitReached'  => 'Your organization already has %%limit%% monitors for the host %%host%%. Remove one of them before adding another.',
     'error.api.targetHostPlatformLimitReached' => 'The host %%host%% has reached the limit of %%limit%% monitors across all uptimeify accounts. No further monitor can be added for it.',

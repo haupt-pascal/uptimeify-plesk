@@ -27,6 +27,7 @@ class ApiClientErrorMappingTest extends TestCase
         yield 'customer package limit' => ['activeMonitorLimitReached'];
         yield 'organization quota' => ['monitorQuotaReached'];
         yield 'no higher quota tier' => ['monitorQuotaNoHigherTier'];
+        yield 'paid upgrade without consent' => ['paidQuotaUpgradeNotAuthorized'];
     }
 
     #[DataProvider('quotaCodes')]
