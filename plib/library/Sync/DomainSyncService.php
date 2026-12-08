@@ -237,8 +237,8 @@ class Modules_Uptimeify_Sync_DomainSyncService
                 }
                 $website = $this->createMonitor($row, $customerPublicId, $packageType);
                 $summary[empty($website['adopted']) ? 'websitesCreated' : 'skipped']++;
-            } catch (Modules_Uptimeify_Api_Exception_QuotaExceededException) {
-                $summary['errors'][] = $row['domain'] . ': quota reached';
+            } catch (Modules_Uptimeify_Api_Exception_QuotaExceededException $e) {
+                $summary['errors'][] = $row['domain'] . ': ' . $e->getMessage();
                 break;
             } catch (Modules_Uptimeify_Api_Exception_ApiException $e) {
                 $summary['errors'][] = $row['domain'] . ': ' . $e->getMessage();
@@ -274,6 +274,7 @@ class Modules_Uptimeify_Sync_DomainSyncService
                 'https://' . $row['domain'],
                 Modules_Uptimeify_Settings::getDefaultMonitoringType(),
                 Modules_Uptimeify_Settings::getDefaultCheckInterval(),
+                Modules_Uptimeify_Settings::isPaidQuotaUpgradeAllowed(),
             );
         } catch (Modules_Uptimeify_Api_Exception_ApiException $e) {
             // 409: this customer already has a monitor of this type for this URL. The API names

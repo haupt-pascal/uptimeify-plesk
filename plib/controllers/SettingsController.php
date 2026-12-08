@@ -92,6 +92,7 @@ class SettingsController extends pm_Controller_Action
         Modules_Uptimeify_Settings::setSyncInterval((string) $form->getValue(Modules_Uptimeify_Settings::KEY_SYNC_INTERVAL));
         Modules_Uptimeify_Settings::setAutoCreateCustomersEnabled((bool) $form->getValue(Modules_Uptimeify_Settings::KEY_AUTO_CREATE_CUSTOMERS));
         Modules_Uptimeify_Settings::setDnsblEnabled((bool) $form->getValue(Modules_Uptimeify_Settings::KEY_DNSBL_ENABLED));
+        Modules_Uptimeify_Settings::setPaidQuotaUpgradeAllowed((bool) $form->getValue(Modules_Uptimeify_Settings::KEY_ALLOW_PAID_QUOTA));
         Modules_Uptimeify_Settings::setDefaultPackageType((string) $form->getValue(Modules_Uptimeify_Settings::KEY_DEFAULT_PACKAGE));
         Modules_Uptimeify_Settings::setDefaultCheckInterval((int) $form->getValue(Modules_Uptimeify_Settings::KEY_CHECK_INTERVAL));
         Modules_Uptimeify_Settings::setDefaultMonitoringType((string) $form->getValue(Modules_Uptimeify_Settings::KEY_MONITORING_TYPE));
@@ -197,6 +198,12 @@ class SettingsController extends pm_Controller_Action
                 'label'       => $this->lmsg('settings.dnsbl'),
                 'checked'     => Modules_Uptimeify_Settings::isDnsblEnabled(),
                 'description' => $this->lmsg('settings.dnsblHint'),
+            ]);
+
+            $form->addElement('checkbox', Modules_Uptimeify_Settings::KEY_ALLOW_PAID_QUOTA, [
+                'label'       => $this->lmsg('settings.allowPaidQuota'),
+                'checked'     => Modules_Uptimeify_Settings::isPaidQuotaUpgradeAllowed(),
+                'description' => $this->lmsg('settings.allowPaidQuotaHint'),
             ]);
 
             // --- White-label ---

@@ -6,6 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Setting "Allow paid quota upgrades", off by default.** When the monitor quota
+  is full and automatic upgrades are switched on, uptimeify no longer buys the
+  next, more expensive tier for an API token without consent
+  (`paidQuotaUpgradeNotAuthorized`). Only with this setting does the extension
+  agree to it, for manual and scheduled syncs alike.
+
+### Fixed
+- **A sync stops at a full quota with automatic upgrades.** The extension did not
+  know `paidQuotaUpgradeNotAuthorized`, tried every remaining domain and could
+  create customers without a monitor on the way. It now stops at the first
+  refusal and explains it, including the tier and price.
+
 ## [1.9.6] - 2026-11-25
 
 ### Fixed

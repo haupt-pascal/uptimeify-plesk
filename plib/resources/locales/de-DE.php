@@ -87,6 +87,8 @@ $messages = [
     'settings.scheduleWarning'  => 'Gespeichert, aber der geplante Task konnte nicht aktualisiert werden: %%error%%',
     'settings.dnsbl'            => 'Server-IP zusätzlich auf Blacklists prüfen (DNSBL)',
     'settings.dnsblHint'        => 'Registriert die Server-IP pro Kunde fürs Blacklist-Monitoring. In deinem Paket enthalten — limitiert nur durch dessen IP-Kontingent.',
+    'settings.allowPaidQuota'     => 'Kostenpflichtige Hochstufung erlauben (erhöht deine Rechnung)',
+    'settings.allowPaidQuotaHint' => 'Ist dein Monitor-Kontingent voll und die automatische Hochstufung auf uptimeify.io eingeschaltet, heben neue Monitore deine Organisation auf die nächste, teurere Stufe. Das gilt auch für den Hintergrund-Sync. Aus: Es werden stattdessen keine weiteren Monitore angelegt.',
     'settings.brandName'        => 'Marken-Name (Whitelabel)',
     'settings.brandNameHint'    => 'Wird im Plesk-Startseiten-Widget und in den Seitentiteln statt „Uptimeify" angezeigt. Leer lassen für den Standard.',
     'settings.choose'           => '— auswählen —',
@@ -98,6 +100,7 @@ $messages = [
 
     'error.unauthorized' => 'Dein API-Token wurde abgelehnt. Öffne die Einstellungen, um dich neu zu verbinden.',
     'error.quota'        => 'Limit erreicht! Dein uptimeify-Tarif erlaubt keine weiteren Monitore. Jetzt Tarif upgraden.',
+    'error.paidQuota'    => 'Dein Monitor-Kontingent ist voll und die nächste Stufe kostet mehr, deshalb wurde kein Monitor angelegt. Um den höheren Preis anzunehmen, aktiviere in den Einstellungen „Kostenpflichtige Hochstufung erlauben“; sonst entferne zuerst einen Monitor. Details: %%detail%%',
     'error.missingParams' => 'Erforderliche Parameter fehlen.',
     'error.api.targetHostMonitorLimitReached'  => 'Deine Organisation hat bereits %%limit%% Monitore für den Host %%host%%. Entferne einen davon, bevor du einen weiteren anlegst.',
     'error.api.targetHostPlatformLimitReached' => 'Der Host %%host%% hat die Grenze von %%limit%% Monitoren über alle uptimeify-Konten erreicht. Für ihn kann kein weiterer Monitor angelegt werden.',

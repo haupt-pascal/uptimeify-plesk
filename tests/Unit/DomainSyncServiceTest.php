@@ -327,6 +327,61 @@ class DomainSyncServiceTest extends TestCase
         self::assertSame('combined', \Modules_Uptimeify_Settings::getDefaultMonitoringType());
     }
 
+    public function testPaidQuotaUpgradeIsOffUntilTheAdminAllowsIt(): void
+    {
+        $sent = [];
+        $api  = $this->createMock(\Modules_Uptimeify_Api_Client::class);
+        $api->method('createWebsite')->willReturnCallback(static function (...$args) use (&$sent): array {
+            $sent[] = $args[5];
+            return ['publicId' => 'web-1'];
+        });
+        $service = new \Modules_Uptimeify_Sync_DomainSyncService($api, $this->oneDomain());
+
+        $service->enable('acme.example', 'cust-1');
+        \Modules_Uptimeify_Settings::setPaidQuotaUpgradeAllowed(true);
+        $service->enable('acme.example', 'cust-1');
+        \Modules_Uptimeify_Settings::setPaidQuotaUpgradeAllowed(false);
+        $service->enable('acme.example', 'cust-1');
+
+        self::assertSame([false, true, false], $sent);
+    }
+
+    public function testConsentIsInTheRequestBodyOnlyWhenGiven(): void
+    {
+        $bodies = [];
+        $http   = new \GuzzleHttp\Client(['handler' => static function ($request) use (&$bodies) {
+            $bodies[] = json_decode((string) $request->getBody(), true);
+            return \GuzzleHttp\Promise\Create::promiseFor(new \GuzzleHttp\Psr7\Response(200, [], '{}'));
+        }, 'http_errors' => false]);
+        $client = new \Modules_Uptimeify_Api_Client('wsm_test', $http);
+
+        $client->createWebsite('c', 'n', 'https://acme.example');
+        $client->createWebsite('c', 'n', 'https://acme.example', 'combined', 5, true);
+
+        self::assertArrayNotHasKey('allowPaidQuotaUpgrade', $bodies[0]);
+        self::assertTrue($bodies[1]['allowPaidQuotaUpgrade']);
+    }
+
+    public function testSyncStopsAtAFullQuota(): void
+    {
+        $api = $this->createMock(\Modules_Uptimeify_Api_Client::class);
+        $api->method('listWebsites')->willReturn([]);
+        $api->method('listCustomers')->willReturn([]);
+        $api->expects(self::once())->method('createCustomer')->willReturn(['publicId' => 'cust-1']);
+        $api->expects(self::once())->method('createWebsite')
+            ->willThrowException(new \Modules_Uptimeify_Api_Exception_QuotaExceededException('full'));
+
+        $domains = $this->createMock(\Modules_Uptimeify_Plesk_DomainRepository::class);
+        $domains->method('all')->willReturn([
+            ['name' => 'a.example', 'displayName' => 'a.example', 'displayUrl' => 'https://a.example', 'ip' => '', 'clientId' => 1, 'clientName' => 'A', 'clientEmail' => 'a@a.example'],
+            ['name' => 'b.example', 'displayName' => 'b.example', 'displayUrl' => 'https://b.example', 'ip' => '', 'clientId' => 2, 'clientName' => 'B', 'clientEmail' => 'b@b.example'],
+        ]);
+
+        $summary = (new \Modules_Uptimeify_Sync_DomainSyncService($api, $domains))->mirrorAndSyncAll();
+
+        self::assertSame(['a.example: full'], $summary['errors']);
+    }
+
     private function oneDomain(): \Modules_Uptimeify_Plesk_DomainRepository
     {
         $domains = $this->createMock(\Modules_Uptimeify_Plesk_DomainRepository::class);

@@ -27,7 +27,15 @@ class Modules_Uptimeify_Api_Client
      * `data.code` values (HTTP 403) that mean a monitor quota is exhausted
      * (monitoring-app server/lib/quota/monitor-quota.ts).
      */
-    private const QUOTA_CODES = ['activeMonitorLimitReached', 'monitorQuotaReached', 'monitorQuotaNoHigherTier'];
+    private const QUOTA_CODES = [
+        'activeMonitorLimitReached',
+        'monitorQuotaReached',
+        'monitorQuotaNoHigherTier',
+        self::PAID_QUOTA_CODE,
+    ];
+
+    /** The quota is full and the next tier costs more; the caller did not send allowPaidQuotaUpgrade. */
+    private const PAID_QUOTA_CODE = 'paidQuotaUpgradeNotAuthorized';
 
     /**
      * The DNSBL IP limit has no code of its own: 403 with `data.code: generic` and a
@@ -178,6 +186,9 @@ class Modules_Uptimeify_Api_Client
     /**
      * Create a website monitor for a customer.
      *
+     * @param bool $allowPaidQuotaUpgrade Consent that a full quota may move the organization to the
+     *                                    next, more expensive tier. Raises the bill.
+     *
      * @return array<string, mixed> The created website record.
      */
     public function createWebsite(
@@ -186,6 +197,7 @@ class Modules_Uptimeify_Api_Client
         string $url,
         string $monitoringType = 'combined',
         int $checkInterval = 5,
+        bool $allowPaidQuotaUpgrade = false,
     ): array {
         return $this->request('POST', '/api/websites', [
             'json' => [
@@ -194,7 +206,7 @@ class Modules_Uptimeify_Api_Client
                 'url'            => $url,
                 'monitoringType' => $monitoringType,
                 'checkInterval'  => $checkInterval,
-            ],
+            ] + ($allowPaidQuotaUpgrade ? ['allowPaidQuotaUpgrade' => true] : []),
         ]);
     }
 
@@ -352,12 +364,17 @@ class Modules_Uptimeify_Api_Client
             );
         }
 
-        if ($status === 403 && is_array($decoded) && self::isQuotaError($decoded)) {
-            throw new Modules_Uptimeify_Api_Exception_QuotaExceededException($message);
-        }
-
         $data = is_array($decoded) && is_array($decoded['data'] ?? null) ? $decoded['data'] : [];
         $code = is_string($data['code'] ?? null) ? $data['code'] : '';
+
+        if ($status === 403 && is_array($decoded) && self::isQuotaError($decoded)) {
+            // The API's own text names the tier and its price, which the admin has to know to decide.
+            throw new Modules_Uptimeify_Api_Exception_QuotaExceededException(
+                $code === self::PAID_QUOTA_CODE
+                    ? pm_Locale::lmsg('error.paidQuota', ['detail' => $message])
+                    : pm_Locale::lmsg('error.quota'),
+            );
+        }
 
         if (in_array($code, self::EXPLAINED_CODES, true)) {
             $text = pm_Locale::lmsg('error.api.' . $code, [
