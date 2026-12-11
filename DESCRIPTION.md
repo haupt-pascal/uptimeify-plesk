@@ -29,6 +29,10 @@ REST API over HTTPS.
   clicks: one for *this* server (how many of its domains are monitored and
   online, and any that need attention) and one for your whole uptimeify account
   (total monitors, sites needing attention, open incidents).
+- **CVE monitoring for the server** - the CVE tab shows which operating system,
+  Plesk version and server components were detected and what a CVE monitor for
+  them costs in quota slots. After you confirm, it is created for your own server
+  customer and kept up to date by the scheduled sync.
 - **White-label** — set your own brand name and it replaces “Uptimeify” in the
   home-page widgets and page titles, so the panel matches your hosting brand.
 
