@@ -107,6 +107,64 @@ final class CveSyncServiceTest extends TestCase
         self::assertSame([], $this->sent);
     }
 
+    public function testMaintainSkipsWithoutPleskVersion(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+        $this->inventory['pleskVersion'] = null;
+
+        self::assertSame('skipped', $this->service()->maintain());
+        self::assertSame([], $this->sent);
+    }
+
+    public function testMaintainNeverSendsPaidUpgradeConsentFromTheScheduler(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+        \Modules_Uptimeify_Settings::setPaidQuotaUpgradeAllowed(true);
+
+        $this->service(
+            new Response(200, [], (string) json_encode($this->monitor([['plesk', null, '18.0.73', 'high']]))),
+            new Response(200, [], '{"publicId":"cve-1"}'),
+        )->maintain();
+
+        self::assertArrayNotHasKey('allowPaidQuotaUpgrade', json_decode((string) $this->sent[1]->getBody(), true));
+    }
+
+    public function testMaintainDoesNotTakeAnExtraSlotWithoutConfirmation(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+        $current = [['plesk', null, '18.0.74', 'high']];
+        foreach (['php', 'python', 'redis', 'openssl', 'openssh', 'sudo', 'haproxy', 'caddy', 'grafana'] as $slug) {
+            $current[] = [$slug, null, null, 'high'];
+        }
+
+        $status = $this->service(new Response(200, [], (string) json_encode($this->monitor($current))))->maintain();
+
+        self::assertSame('needsConfirmation', $status);
+        self::assertCount(1, $this->sent);
+        self::assertTrue(\Modules_Uptimeify_Settings::isCveConfirmationNeeded());
+    }
+
+    public function testConfirmedApplyMayTakeTheSlotAndSendsTheConsentSetting(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+        \Modules_Uptimeify_Settings::setCveConfirmationNeeded(true);
+        \Modules_Uptimeify_Settings::setPaidQuotaUpgradeAllowed(true);
+        $current = [['plesk', null, '18.0.74', 'high']];
+        foreach (['php', 'python', 'redis', 'openssl', 'openssh', 'sudo', 'haproxy', 'caddy', 'grafana'] as $slug) {
+            $current[] = [$slug, null, null, 'high'];
+        }
+
+        $status = $this->service(
+            new Response(200, [], (string) json_encode($this->monitor($current))),
+            new Response(200, [], '{"publicId":"cve-1"}'),
+        )->maintain(true);
+
+        self::assertSame('updated', $status);
+        self::assertCount(13, json_decode((string) $this->sent[1]->getBody(), true)['products']);
+        self::assertTrue(json_decode((string) $this->sent[1]->getBody(), true)['allowPaidQuotaUpgrade']);
+        self::assertFalse(\Modules_Uptimeify_Settings::isCveConfirmationNeeded());
+    }
+
     public function testCreateNeedsAServerCustomer(): void
     {
         $this->expectException(\Modules_Uptimeify_Api_Exception_ApiException::class);
@@ -143,6 +201,19 @@ final class CveSyncServiceTest extends TestCase
             self::assertSame('cve.alreadyCovered', $e->getMessage());
         }
         self::assertSame('', \Modules_Uptimeify_Settings::getCveServerMonitorPublicId());
+        self::assertSame('cve-manual', \Modules_Uptimeify_Settings::getCveDuplicateOf());
+    }
+
+    public function testCreateAnywayRetriesWithAllowDuplicate(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerCustomerPublicId('cust-hoster');
+        \Modules_Uptimeify_Settings::setCveDuplicateOf('cve-manual');
+
+        $this->service(new Response(201, [], '{"publicId":"cve-second"}'))->createServerMonitor(true);
+
+        self::assertTrue(json_decode((string) $this->sent[0]->getBody(), true)['allowDuplicate']);
+        self::assertSame('cve-second', \Modules_Uptimeify_Settings::getCveServerMonitorPublicId());
+        self::assertSame('', \Modules_Uptimeify_Settings::getCveDuplicateOf());
     }
 
     public function testCatalogIsFetchedWhenTheCacheIsStale(): void

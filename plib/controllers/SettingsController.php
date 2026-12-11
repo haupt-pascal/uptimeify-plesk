@@ -276,6 +276,11 @@ class SettingsController extends pm_Controller_Action
         } catch (Modules_Uptimeify_Api_Exception_ApiException) {
             // ignore, the banner reports it
         }
+        // Keep the stored choice selectable when the list could not be loaded, so saving does not clear it.
+        $stored = Modules_Uptimeify_Settings::getCveServerCustomerPublicId();
+        if ($stored !== '' && !isset($options[$stored])) {
+            $options[$stored] = $stored;
+        }
         return $options;
     }
 

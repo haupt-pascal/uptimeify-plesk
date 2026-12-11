@@ -5,10 +5,12 @@
  *
  *  - suggestion(): what would be watched, with hints and a quota preview. Read-only.
  *  - createServerMonitor(): creates it for the configured server customer, only after the
- *    admin confirmed in the CVE tab. Never adopts or duplicates an existing monitor.
+ *    admin confirmed in the CVE tab. Never adopts an existing monitor; a duplicate (another
+ *    server of the same customer shares a product) needs a second, explicit confirmation.
  *  - maintain(): run by the scheduler. Only touches the monitor id stored in Settings and only
- *    the products the extension detects itself (CatalogMapper::managedSlugs()); entries added by
- *    hand and their minSeverity are kept. Never creates a monitor.
+ *    the products the extension detects itself (CatalogMapper::managedSlugs()); entries of other
+ *    products and minSeverity are kept. Never creates a monitor, never takes another quota slot
+ *    and never consents to a paid upgrade: such a change waits for the admin (needsConfirmation).
  */
 
 declare(strict_types=1);
@@ -81,9 +83,20 @@ class Modules_Uptimeify_Sync_CveSyncService
     }
 
     /**
+     * Quota slots of an active CVE monitor with $productCount entries.
+     */
+    public static function slots(int $productCount): int
+    {
+        return max(1, (int) ceil($productCount / 10));
+    }
+
+    /**
+     * @param bool $allowDuplicate Second confirmation after a 409: create even if the server customer
+     *                             already has a monitor sharing a product (e.g. another Plesk server).
+     *
      * @throws Modules_Uptimeify_Api_Exception_ApiException
      */
-    public function createServerMonitor(): string
+    public function createServerMonitor(bool $allowDuplicate = false): string
     {
         $customer = Modules_Uptimeify_Settings::getCveServerCustomerPublicId();
         if ($customer === '') {
@@ -96,29 +109,41 @@ class Modules_Uptimeify_Sync_CveSyncService
         }
 
         try {
-            $monitor = $this->api->createCveMonitor($customer, self::monitorName(), $products, Modules_Uptimeify_Settings::isPaidQuotaUpgradeAllowed());
+            $monitor = $this->api->createCveMonitor(
+                $customer,
+                self::monitorName(),
+                $products,
+                Modules_Uptimeify_Settings::isPaidQuotaUpgradeAllowed(),
+                $allowDuplicate,
+            );
         } catch (Modules_Uptimeify_Api_Exception_ApiException $e) {
             if ($e->apiCode !== 'monitorAlreadyExists') {
                 throw $e;
             }
             $existing = is_scalar($e->apiData['existingPublicId'] ?? null) ? (string) $e->apiData['existingPublicId'] : '';
+            Modules_Uptimeify_Settings::setCveDuplicateOf($existing !== '' ? $existing : '?');
             throw new Modules_Uptimeify_Api_Exception_ApiException(pm_Locale::lmsg('cve.alreadyCovered', ['monitor' => $existing]), 409, $e);
         }
 
         $publicId = (string) ($monitor['publicId'] ?? '');
         Modules_Uptimeify_Settings::setCveServerMonitorPublicId($publicId);
+        Modules_Uptimeify_Settings::setCveDuplicateOf('');
         return $publicId;
     }
 
     /**
      * Bring the stored monitor's products in line with what is detected now.
      *
+     * @param bool $confirmed The admin clicked "Apply changes now": the change may take another quota
+     *                        slot, and the paid-upgrade setting is passed on. The scheduler passes false.
+     *
      * @return string none (no monitor created yet) | skipped (inventory incomplete) | gone (deleted
-     *                at uptimeify, id forgotten) | unchanged | updated
+     *                at uptimeify, id forgotten) | unchanged | needsConfirmation (needs another slot,
+     *                left for the admin) | updated
      *
      * @throws Modules_Uptimeify_Api_Exception_ApiException
      */
-    public function maintain(): string
+    public function maintain(bool $confirmed = false): string
     {
         $monitorId = Modules_Uptimeify_Settings::getCveServerMonitorPublicId();
         if ($monitorId === '') {
@@ -126,7 +151,7 @@ class Modules_Uptimeify_Sync_CveSyncService
         }
 
         $inventory = $this->inventory->read();
-        if ($inventory['osName'] === null || $inventory['components'] === []) {
+        if ($inventory['osName'] === null || $inventory['pleskVersion'] === null || $inventory['components'] === []) {
             return 'skipped';
         }
         $detected = Modules_Uptimeify_Cve_CatalogMapper::map($inventory, $this->catalog())['products'];
@@ -138,10 +163,17 @@ class Modules_Uptimeify_Sync_CveSyncService
 
         $next = self::merge($current, $detected);
         if ($detected === [] || self::sameProducts($current, $next)) {
+            Modules_Uptimeify_Settings::setCveConfirmationNeeded(false);
             return 'unchanged';
         }
 
-        $this->api->updateCveMonitorProducts($monitorId, $next, Modules_Uptimeify_Settings::isPaidQuotaUpgradeAllowed());
+        if (!$confirmed && self::slots(count($next)) > self::slots(count($current))) {
+            Modules_Uptimeify_Settings::setCveConfirmationNeeded(true);
+            return 'needsConfirmation';
+        }
+
+        $this->api->updateCveMonitorProducts($monitorId, $next, $confirmed && Modules_Uptimeify_Settings::isPaidQuotaUpgradeAllowed());
+        Modules_Uptimeify_Settings::setCveConfirmationNeeded(false);
         return 'updated';
     }
 

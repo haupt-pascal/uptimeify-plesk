@@ -45,8 +45,16 @@ $hasMonitor  = is_array($suggestion) && $suggestion['monitorPublicId'] !== '';
             </div></div>
         <?php endforeach; ?>
 
-        <?php if ($hasMonitor): ?>
+        <?php if ($hasMonitor && $suggestion['changed'] && !empty($this->needsConfirmation)): ?>
+            <div class="msg-box msg-warning"><div class="msg-content"><?= $this->escape($this->lmsg('cve.needsConfirmation')) ?></div></div>
+        <?php elseif ($hasMonitor): ?>
             <p><?= $this->escape($this->lmsg($suggestion['changed'] ? 'cve.monitorChanged' : 'cve.monitorUpToDate')) ?></p>
+        <?php endif; ?>
+
+        <?php if ((string) ($this->duplicateOf ?? '') !== ''): ?>
+            <div class="msg-box msg-warning"><div class="msg-content">
+                <?= $this->escape($this->lmsg('cve.duplicateHint', ['monitor' => (string) $this->duplicateOf])) ?>
+            </div></div>
         <?php endif; ?>
 
         <?php if ($suggestion['next'] === []): ?>

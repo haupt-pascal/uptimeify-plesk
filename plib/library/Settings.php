@@ -41,6 +41,8 @@ class Modules_Uptimeify_Settings
     public const KEY_CVE_CUSTOMER    = 'cveServerCustomerPublicId';
     public const KEY_CVE_MONITOR     = 'cveServerMonitorPublicId';
     public const KEY_CVE_CATALOG     = 'cveCatalogCache';
+    public const KEY_CVE_DUPLICATE   = 'cveDuplicateOf';
+    public const KEY_CVE_CONFIRM     = 'cveConfirmationNeeded';
 
     /** Settings form value of KEY_CVE_CUSTOMER that asks to create a new "Plesk <hostname>" customer. */
     public const CVE_CUSTOMER_NEW = '__new__';
@@ -509,5 +511,32 @@ class Modules_Uptimeify_Settings
     public static function setCveCatalogCache(array $items, int $at): void
     {
         pm_Settings::set(self::KEY_CVE_CATALOG, json_encode(['at' => $at, 'items' => $items], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Public id of the monitor a create attempt collided with (409 monitorAlreadyExists), so the CVE
+     * tab can offer "create anyway". '' when there was no collision.
+     */
+    public static function getCveDuplicateOf(): string
+    {
+        return (string) pm_Settings::get(self::KEY_CVE_DUPLICATE, '');
+    }
+
+    public static function setCveDuplicateOf(string $publicId): void
+    {
+        pm_Settings::set(self::KEY_CVE_DUPLICATE, $publicId);
+    }
+
+    /**
+     * The scheduler found changes that need another quota slot and left them for the admin to apply.
+     */
+    public static function isCveConfirmationNeeded(): bool
+    {
+        return (bool) pm_Settings::get(self::KEY_CVE_CONFIRM, false);
+    }
+
+    public static function setCveConfirmationNeeded(bool $needed): void
+    {
+        pm_Settings::set(self::KEY_CVE_CONFIRM, $needed ? '1' : '');
     }
 }

@@ -32,20 +32,25 @@ class CveController extends pm_Controller_Action
             return;
         }
 
-        $service = Modules_Uptimeify_Sync_CveSyncService::create();
-        $form    = new pm_Form_Simple();
+        $service   = Modules_Uptimeify_Sync_CveSyncService::create();
+        $duplicate = Modules_Uptimeify_Settings::getCveDuplicateOf();
+        $form      = new pm_Form_Simple();
+        $form->addElement('hidden', 'shown');
+        $form->addElement('hidden', 'allowDuplicate');
 
         if ($this->getRequest()->isPost() && $form->isValid($this->getRequest()->getPost())) {
-            $this->confirm($service);
+            $this->confirm($service, (string) $form->getValue('shown'), $form->getValue('allowDuplicate') === '1');
             $this->_helper->json(['redirect' => pm_Context::getActionUrl('cve', 'index')]);
             return;
         }
 
-        $this->view->customerSet = Modules_Uptimeify_Settings::getCveServerCustomerPublicId() !== '';
-        $this->view->monitorName = Modules_Uptimeify_Sync_CveSyncService::monitorName();
-        $this->view->suggestion  = null;
-        $this->view->quota       = null;
-        $this->view->loadError   = null;
+        $this->view->customerSet       = Modules_Uptimeify_Settings::getCveServerCustomerPublicId() !== '';
+        $this->view->monitorName       = Modules_Uptimeify_Sync_CveSyncService::monitorName();
+        $this->view->needsConfirmation = Modules_Uptimeify_Settings::isCveConfirmationNeeded();
+        $this->view->duplicateOf       = '';
+        $this->view->suggestion        = null;
+        $this->view->quota             = null;
+        $this->view->loadError         = null;
 
         try {
             $suggestion = $service->suggestion();
@@ -61,23 +66,43 @@ class CveController extends pm_Controller_Action
         $canSubmit  = is_array($suggestion) && $suggestion['products'] !== [] && $suggestion['changed']
             && ($suggestion['monitorPublicId'] !== '' || $this->view->customerSet);
         if ($canSubmit) {
+            $retry = $suggestion['monitorPublicId'] === '' && $duplicate !== '';
+            $this->view->duplicateOf = $retry ? $duplicate : '';
+            $form->getElement('shown')->setValue(self::fingerprint($suggestion['next']));
+            $form->getElement('allowDuplicate')->setValue($retry ? '1' : '');
             $form->addControlButtons([
                 'cancelHidden' => true,
-                'sendTitle'    => $this->lmsg($suggestion['monitorPublicId'] === '' ? 'cve.create' : 'cve.applyNow'),
+                'sendTitle'    => $this->lmsg($suggestion['monitorPublicId'] !== '' ? 'cve.applyNow' : ($retry ? 'cve.createAnyway' : 'cve.create')),
             ]);
         }
         $this->view->form = $canSubmit ? $form : null;
     }
 
-    private function confirm(Modules_Uptimeify_Sync_CveSyncService $service): void
+    /**
+     * @param list<array<string, string>> $products
+     */
+    private static function fingerprint(array $products): string
+    {
+        return sha1((string) json_encode($products));
+    }
+
+    /**
+     * Create or update exactly what the admin saw: if the detected list changed since the page was
+     * rendered, nothing is sent and the page is shown again.
+     */
+    private function confirm(Modules_Uptimeify_Sync_CveSyncService $service, string $shown, bool $allowDuplicate): void
     {
         try {
+            if (!hash_equals(self::fingerprint($service->suggestion()['next']), $shown)) {
+                $this->_status->addMessage('warning', $this->lmsg('cve.listChanged'));
+                return;
+            }
             if (Modules_Uptimeify_Settings::getCveServerMonitorPublicId() === '') {
-                $service->createServerMonitor();
+                $service->createServerMonitor($allowDuplicate);
                 $this->_status->addMessage('info', $this->lmsg('cve.created'));
                 return;
             }
-            $this->_status->addMessage('info', $this->lmsg('cve.result.' . $service->maintain()));
+            $this->_status->addMessage('info', $this->lmsg('cve.result.' . $service->maintain(true)));
         } catch (Modules_Uptimeify_Api_Exception_ApiException $e) {
             $this->_status->addMessage('error', $e->getMessage());
         }

@@ -21,10 +21,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - CloudLinux 8/9 is watched as AlmaLinux 8/9, with a visible note that this is an
   approximation. Software without a catalog entry (Ubuntu 20.04, RHEL, CentOS 7,
   qmail, Courier) is listed as a hint and skipped.
+- If the server customer already has a CVE monitor that shares a product (for example
+  the one of another Plesk server), nothing is created; a second button "Create anyway
+  for this server" creates a separate monitor after you confirm again.
 - The scheduled sync keeps the products of this one monitor up to date after Plesk
-  or OS updates. It keeps entries you added by hand and their minimum severity, does
-  nothing when the server software could not be read, and never creates monitors or
-  touches monitors it did not create.
+  or OS updates. It only changes entries of products the extension detects itself,
+  keeps all other entries and their minimum severity, does nothing when the server
+  software could not be read completely, and never creates monitors or touches
+  monitors it did not create. A change that needs another quota slot is never applied
+  by the scheduled sync; it waits in the CVE tab until you apply it.
 
 ## [1.10.0] - 2026-12-08
 

@@ -291,16 +291,23 @@ class Modules_Uptimeify_Api_Client
      * monitor of this customer) arrives as ApiException with `apiData.existingPublicId`.
      *
      * @param list<array<string, string>> $products Entries {productSlug, branch?, version?, minSeverity?}.
+     * @param bool $allowDuplicate Create even if the customer has a CVE monitor sharing a product and branch.
      * @return array<string, mixed> The created monitor.
      */
-    public function createCveMonitor(string $customerPublicId, string $name, array $products, bool $allowPaidQuotaUpgrade): array
-    {
+    public function createCveMonitor(
+        string $customerPublicId,
+        string $name,
+        array $products,
+        bool $allowPaidQuotaUpgrade,
+        bool $allowDuplicate = false,
+    ): array {
         return $this->request('POST', '/api/cve-monitors', [
             'json' => [
                 'customerId' => $customerPublicId,
                 'name'       => $name,
                 'products'   => $products,
-            ] + ($allowPaidQuotaUpgrade ? ['allowPaidQuotaUpgrade' => true] : []),
+            ] + ($allowPaidQuotaUpgrade ? ['allowPaidQuotaUpgrade' => true] : [])
+              + ($allowDuplicate ? ['allowDuplicate' => true] : []),
         ]);
     }
 

@@ -64,10 +64,15 @@ inside Plesk; the extension only talks to the uptimeify REST API.
   software itself (Plesk, nginx, Roundcube, phpMyAdmin); distribution packages get
   the distribution entry instead. CloudLinux 8/9 is watched as AlmaLinux 8/9 with a
   visible note; products missing from the catalog (Ubuntu 20.04, RHEL, CentOS 7,
-  qmail, Courier) are listed as hints. A `409` `monitorAlreadyExists` is shown as
-  "already covered" and that monitor is not adopted. The scheduled sync then keeps
-  the products of this one monitor up to date (`PATCH /api/cve-monitors/:id`), keeps
-  entries you added by hand and their `minSeverity`, and never creates monitors.
+  qmail, Courier) are listed as hints. A `409` `monitorAlreadyExists` (the server
+  customer already has a CVE monitor sharing a product, e.g. of another Plesk server)
+  is never adopted; the tab offers a second, explicit "Create anyway for this server"
+  that retries with `allowDuplicate: true`. The scheduled sync then keeps the products
+  of this one monitor up to date (`PATCH /api/cve-monitors/:id`). It only replaces
+  entries of products the extension detects itself (OS, Plesk, the server components
+  above), keeps entries of all other products and every `minSeverity`, never creates
+  monitors, never takes another quota slot and never sends `allowPaidQuotaUpgrade`: a
+  change that needs another slot waits in the CVE tab for "Apply changes now".
 
 ## How the mirror works (important)
 

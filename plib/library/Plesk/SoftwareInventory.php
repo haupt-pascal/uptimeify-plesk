@@ -19,6 +19,13 @@ class Modules_Uptimeify_Plesk_SoftwareInventory
     private const COMPONENTS_REQUEST = '<server><get><components/></get></server>';
 
     /**
+     * Server-level request: run it as the Plesk admin, also from the scheduler.
+     *
+     * @see https://docs.plesk.com/en-US/obsidian/extensions-guide/plesk-features-available-for-extensions/communicate-with-plesk-api/xml-api.71086/
+     */
+    private const ADMIN_LOGIN = 'admin';
+
+    /**
      * @return array{osName:?string, osVersion:?string, pleskVersion:?string, components:array<string, string>}
      */
     public function read(): array
@@ -37,7 +44,7 @@ class Modules_Uptimeify_Plesk_SoftwareInventory
     private function components(): array
     {
         try {
-            $response = pm_ApiRpc::getService()->call(self::COMPONENTS_REQUEST);
+            $response = pm_ApiRpc::getService()->call(self::COMPONENTS_REQUEST, self::ADMIN_LOGIN);
         } catch (Throwable) {
             return [];
         }

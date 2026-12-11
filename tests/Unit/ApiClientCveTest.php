@@ -65,6 +65,17 @@ final class ApiClientCveTest extends TestCase
         self::assertTrue(json_decode((string) $this->sent[0]->getBody(), true)['allowPaidQuotaUpgrade']);
     }
 
+    public function testCreateCveMonitorSendsAllowDuplicateOnlyWhenAsked(): void
+    {
+        $client = $this->clientAnswering(new Response(201, [], '{"publicId":"cve-1"}'), new Response(201, [], '{"publicId":"cve-2"}'));
+
+        $client->createCveMonitor('cust-1', 'n', [['productSlug' => 'plesk']], false, true);
+        $client->createCveMonitor('cust-1', 'n', [['productSlug' => 'plesk']], false);
+
+        self::assertTrue(json_decode((string) $this->sent[0]->getBody(), true)['allowDuplicate']);
+        self::assertArrayNotHasKey('allowDuplicate', json_decode((string) $this->sent[1]->getBody(), true));
+    }
+
     public function testDuplicateIsReportedWithTheExistingMonitor(): void
     {
         $client = $this->clientAnswering(new Response(409, [], (string) json_encode([
