@@ -6,6 +6,7 @@
  * Registered by post-install.php via pm_Scheduler to run hourly. It reconciles
  * local Plesk domains with uptimeify monitors and (optionally) auto-creates
  * monitors for new domains under the configured default customer + package.
+ * Afterwards it updates the products of the server CVE monitor, if one was created.
  *
  * Run manually for debugging:
  *   plesk php /usr/local/psa/admin/htdocs/modules/uptimeify/scripts/sync.php
@@ -23,6 +24,8 @@ if (!Modules_Uptimeify_Settings::hasApiToken()) {
     exit(1);
 }
 
+$exitCode = 0;
+
 try {
     $summary = Modules_Uptimeify_Sync_DomainSyncService::create()->reconcile();
     fwrite(STDOUT, sprintf(
@@ -35,8 +38,18 @@ try {
     foreach ($summary['errors'] as $error) {
         fwrite(STDERR, '  - ' . $error . "\n");
     }
-    exit(0);
 } catch (Throwable $e) {
     fwrite(STDERR, 'uptimeify sync failed: ' . $e->getMessage() . "\n");
-    exit(1);
+    $exitCode = 1;
 }
+
+// Keep the server CVE monitor (only one this extension created) in step with the installed
+// software. Separate from the website sync: a failure here never undoes or blocks it.
+try {
+    fwrite(STDOUT, 'uptimeify cve: ' . Modules_Uptimeify_Sync_CveSyncService::create()->maintain() . "\n");
+} catch (Throwable $e) {
+    fwrite(STDERR, 'uptimeify cve maintenance failed: ' . $e->getMessage() . "\n");
+    $exitCode = 1;
+}
+
+exit($exitCode);
