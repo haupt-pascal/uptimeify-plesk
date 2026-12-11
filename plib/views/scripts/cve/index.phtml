@@ -1,0 +1,113 @@
+<?php
+/** @var Zend_View $this */
+$suggestion  = $this->suggestion ?? null;
+$quota       = $this->quota ?? null;
+$loadError   = $this->loadError ?? null;
+$customerSet = (bool) ($this->customerSet ?? false);
+
+$key = static fn (array $e): string => $e['productSlug'] . '|' . ($e['branch'] ?? '') . '|' . ($e['version'] ?? '');
+$currentKeys = is_array($suggestion) && is_array($suggestion['current']) ? array_flip(array_map($key, $suggestion['current'])) : [];
+$nextKeys    = is_array($suggestion) ? array_flip(array_map($key, $suggestion['next'])) : [];
+$removed     = is_array($suggestion) && is_array($suggestion['current'])
+    ? array_values(array_filter($suggestion['current'], static fn (array $e): bool => !isset($nextKeys[$key($e)])))
+    : [];
+$hasMonitor  = is_array($suggestion) && $suggestion['monitorPublicId'] !== '';
+?>
+<div class="uptimeify-cve-tab">
+    <p class="uptimeify-nav">
+        <a href="<?= $this->escape(pm_Context::getActionUrl('index', 'index')) ?>"><?= $this->escape($this->lmsg('tabs.dashboard')) ?></a>
+        &nbsp;|&nbsp;
+        <a href="<?= $this->escape(pm_Context::getActionUrl('filter', 'index')) ?>"><?= $this->escape($this->lmsg('tabs.filter')) ?></a>
+        &nbsp;|&nbsp;
+        <strong><?= $this->escape($this->lmsg('tabs.cve')) ?></strong>
+        &nbsp;|&nbsp;
+        <a href="<?= $this->escape(pm_Context::getActionUrl('settings', 'index')) ?>"><?= $this->escape($this->lmsg('tabs.settings')) ?></a>
+    </p>
+
+    <h3><?= $this->escape($this->lmsg('cve.title')) ?></h3>
+    <p><?= $this->escape($this->lmsg('cve.intro', ['name' => (string) $this->monitorName])) ?></p>
+
+    <?php if ($loadError): ?>
+        <div class="msg-box msg-error"><div class="msg-content"><?= $this->escape($loadError) ?></div></div>
+    <?php endif; ?>
+
+    <?php if (is_array($suggestion)): ?>
+        <?php if (!$hasMonitor && !$customerSet): ?>
+            <div class="msg-box msg-warning"><div class="msg-content">
+                <?= $this->escape($this->lmsg('cve.noServerCustomer')) ?>
+                <a href="<?= $this->escape(pm_Context::getActionUrl('settings', 'index')) ?>"><?= $this->escape($this->lmsg('tabs.settings')) ?></a>
+            </div></div>
+        <?php endif; ?>
+
+        <?php foreach ($suggestion['hints'] as $hint): ?>
+            <div class="msg-box msg-info"><div class="msg-content">
+                <?= $this->escape($this->lmsg('cve.hint.' . $hint['code'], ['subject' => $hint['subject']])) ?>
+            </div></div>
+        <?php endforeach; ?>
+
+        <?php if ($hasMonitor): ?>
+            <p><?= $this->escape($this->lmsg($suggestion['changed'] ? 'cve.monitorChanged' : 'cve.monitorUpToDate')) ?></p>
+        <?php endif; ?>
+
+        <?php if ($suggestion['next'] === []): ?>
+            <p><?= $this->escape($this->lmsg('cve.nothingDetected')) ?></p>
+        <?php else: ?>
+            <table class="list" width="100%">
+                <thead>
+                    <tr>
+                        <th><?= $this->escape($this->lmsg('cve.colProduct')) ?></th>
+                        <th><?= $this->escape($this->lmsg('cve.colBranch')) ?></th>
+                        <th><?= $this->escape($this->lmsg('cve.colVersion')) ?></th>
+                        <?php if ($hasMonitor): ?><th></th><?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($suggestion['next'] as $entry): ?>
+                        <tr>
+                            <td><?= $this->escape($entry['productSlug']) ?></td>
+                            <td><?= $this->escape($entry['branch'] ?? $this->lmsg('cve.allBranches')) ?></td>
+                            <td><?= $this->escape($entry['version'] ?? '') ?></td>
+                            <?php if ($hasMonitor): ?>
+                                <td><?= isset($currentKeys[$key($entry)]) ? '' : $this->escape($this->lmsg('cve.new')) ?></td>
+                            <?php endif; ?>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php foreach ($removed as $entry): ?>
+                        <tr>
+                            <td><del><?= $this->escape($entry['productSlug']) ?></del></td>
+                            <td><del><?= $this->escape($entry['branch'] ?? $this->lmsg('cve.allBranches')) ?></del></td>
+                            <td><del><?= $this->escape($entry['version'] ?? '') ?></del></td>
+                            <td><?= $this->escape($this->lmsg('cve.removed')) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+            <p class="hint"><?= $this->escape($this->lmsg('cve.versionRule')) ?></p>
+        <?php endif; ?>
+
+        <?php if (is_array($quota)): ?>
+            <p>
+                <?= $this->escape($this->lmsg('cve.quotaSlots', [
+                    'after'  => (string) ($quota['slotsAfter'] ?? '?'),
+                    'before' => (string) ($quota['slotsBefore'] ?? '?'),
+                    'used'   => (string) ($quota['quotaUsed'] ?? '?'),
+                    'total'  => isset($quota['quotaTotal']) ? (string) $quota['quotaTotal'] : $this->lmsg('cve.unlimited'),
+                ])) ?>
+            </p>
+            <?php if (is_array($quota['autoUpgrade'] ?? null)): ?>
+                <div class="msg-box msg-warning"><div class="msg-content">
+                    <?= $this->escape($this->lmsg('cve.quotaUpgrade', [
+                        'to'    => (string) ($quota['autoUpgrade']['toQuota'] ?? '?'),
+                        'price' => number_format(((int) ($quota['autoUpgrade']['priceNewCents'] ?? 0)) / 100, 2) . ' ' . (string) ($quota['autoUpgrade']['currency'] ?? 'EUR'),
+                    ])) ?>
+                </div></div>
+            <?php elseif (!empty($quota['quotaFull'])): ?>
+                <div class="msg-box msg-warning"><div class="msg-content"><?= $this->escape($this->lmsg('cve.quotaFull')) ?></div></div>
+            <?php endif; ?>
+        <?php endif; ?>
+    <?php endif; ?>
+
+    <?php if ($this->form): ?>
+        <?= $this->form ?>
+    <?php endif; ?>
+</div>

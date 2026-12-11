@@ -18,6 +18,7 @@ class IndexController extends pm_Controller_Action
         $this->view->tabs = [
             ['title' => $this->lmsg('tabs.dashboard'), 'action' => 'index', 'controller' => 'index'],
             ['title' => $this->lmsg('tabs.filter'), 'action' => 'index', 'controller' => 'filter'],
+            ['title' => $this->lmsg('tabs.cve'), 'action' => 'index', 'controller' => 'cve'],
             ['title' => $this->lmsg('tabs.settings'), 'action' => 'index', 'controller' => 'settings'],
         ];
     }
