@@ -47,6 +47,9 @@ class Modules_Uptimeify_Settings
     /** Settings form value of KEY_CVE_CUSTOMER that asks to create a new "Plesk <hostname>" customer. */
     public const CVE_CUSTOMER_NEW = '__new__';
 
+    /** KEY_CVE_DUPLICATE value after a 409 that did not name the existing monitor. */
+    public const CVE_DUPLICATE_UNKNOWN = '?';
+
     /** Allowed scheduled-sync frequencies (UI value => cron schedule). */
     public const SYNC_INTERVALS = ['every_15_min', 'every_30_min', 'hourly', 'daily'];
 
@@ -474,6 +477,10 @@ class Modules_Uptimeify_Settings
 
     public static function setCveServerCustomerPublicId(string $publicId): void
     {
+        if ($publicId !== self::getCveServerCustomerPublicId()) {
+            // A "create anyway" confirmation was given for the previous customer only.
+            self::setCveDuplicateOf('');
+        }
         pm_Settings::set(self::KEY_CVE_CUSTOMER, $publicId);
     }
 

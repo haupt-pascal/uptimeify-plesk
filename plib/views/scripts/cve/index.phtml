@@ -53,7 +53,9 @@ $hasMonitor  = is_array($suggestion) && $suggestion['monitorPublicId'] !== '';
 
         <?php if ((string) ($this->duplicateOf ?? '') !== ''): ?>
             <div class="msg-box msg-warning"><div class="msg-content">
-                <?= $this->escape($this->lmsg('cve.duplicateHint', ['monitor' => (string) $this->duplicateOf])) ?>
+                <?= $this->escape($this->duplicateOf === Modules_Uptimeify_Settings::CVE_DUPLICATE_UNKNOWN
+                    ? $this->lmsg('cve.duplicateHintNoId')
+                    : $this->lmsg('cve.duplicateHint', ['monitor' => (string) $this->duplicateOf])) ?>
             </div></div>
         <?php endif; ?>
 

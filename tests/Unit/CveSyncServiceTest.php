@@ -204,6 +204,19 @@ final class CveSyncServiceTest extends TestCase
         self::assertSame('cve-manual', \Modules_Uptimeify_Settings::getCveDuplicateOf());
     }
 
+    public function testDuplicateWithoutExistingIdUsesTheMessageWithoutId(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerCustomerPublicId('cust-hoster');
+
+        try {
+            $this->service(new Response(409, [], '{"statusCode":409,"data":{"code":"monitorAlreadyExists"}}'))->createServerMonitor();
+            self::fail('Expected an ApiException');
+        } catch (\Modules_Uptimeify_Api_Exception_ApiException $e) {
+            self::assertSame('cve.alreadyCoveredNoId', $e->getMessage());
+        }
+        self::assertSame(\Modules_Uptimeify_Settings::CVE_DUPLICATE_UNKNOWN, \Modules_Uptimeify_Settings::getCveDuplicateOf());
+    }
+
     public function testCreateAnywayRetriesWithAllowDuplicate(): void
     {
         \Modules_Uptimeify_Settings::setCveServerCustomerPublicId('cust-hoster');

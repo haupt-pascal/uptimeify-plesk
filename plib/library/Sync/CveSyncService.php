@@ -121,8 +121,11 @@ class Modules_Uptimeify_Sync_CveSyncService
                 throw $e;
             }
             $existing = is_scalar($e->apiData['existingPublicId'] ?? null) ? (string) $e->apiData['existingPublicId'] : '';
-            Modules_Uptimeify_Settings::setCveDuplicateOf($existing !== '' ? $existing : '?');
-            throw new Modules_Uptimeify_Api_Exception_ApiException(pm_Locale::lmsg('cve.alreadyCovered', ['monitor' => $existing]), 409, $e);
+            Modules_Uptimeify_Settings::setCveDuplicateOf($existing !== '' ? $existing : Modules_Uptimeify_Settings::CVE_DUPLICATE_UNKNOWN);
+            $message = $existing !== ''
+                ? pm_Locale::lmsg('cve.alreadyCovered', ['monitor' => $existing])
+                : pm_Locale::lmsg('cve.alreadyCoveredNoId');
+            throw new Modules_Uptimeify_Api_Exception_ApiException($message, 409, $e);
         }
 
         $publicId = (string) ($monitor['publicId'] ?? '');
