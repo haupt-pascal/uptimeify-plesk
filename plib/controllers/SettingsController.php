@@ -21,6 +21,7 @@ class SettingsController extends pm_Controller_Action
         $this->view->tabs = [
             ['title' => $this->lmsg('tabs.dashboard'), 'action' => 'index', 'controller' => 'index'],
             ['title' => $this->lmsg('tabs.filter'), 'action' => 'index', 'controller' => 'filter'],
+            ['title' => $this->lmsg('tabs.cve'), 'action' => 'index', 'controller' => 'cve'],
             ['title' => $this->lmsg('tabs.settings'), 'action' => 'index', 'controller' => 'settings'],
         ];
     }
@@ -97,12 +98,36 @@ class SettingsController extends pm_Controller_Action
         Modules_Uptimeify_Settings::setDefaultCheckInterval((int) $form->getValue(Modules_Uptimeify_Settings::KEY_CHECK_INTERVAL));
         Modules_Uptimeify_Settings::setDefaultMonitoringType((string) $form->getValue(Modules_Uptimeify_Settings::KEY_MONITORING_TYPE));
         Modules_Uptimeify_Settings::setBrandName((string) $form->getValue(Modules_Uptimeify_Settings::KEY_BRAND_NAME));
+        $this->saveCveServerCustomer((string) $form->getValue(Modules_Uptimeify_Settings::KEY_CVE_CUSTOMER));
 
         // Re-register the Plesk scheduled task to match the new sync settings.
         try {
             Modules_Uptimeify_Scheduler::apply();
         } catch (Throwable $e) {
             $this->_status->addMessage('warning', $this->lmsg('settings.scheduleWarning', ['error' => $e->getMessage()]));
+        }
+    }
+
+    /**
+     * Store the CVE server customer; the "new" choice creates "Plesk <hostname>" with the default package.
+     */
+    private function saveCveServerCustomer(string $choice): void
+    {
+        if ($choice !== Modules_Uptimeify_Settings::CVE_CUSTOMER_NEW) {
+            Modules_Uptimeify_Settings::setCveServerCustomerPublicId($choice);
+            return;
+        }
+
+        $host = Modules_Uptimeify_Sync_DomainSyncService::serverHostname();
+        try {
+            $customer = Modules_Uptimeify_Api_Client::fromSettings()->createCustomer(
+                Modules_Uptimeify_Sync_CveSyncService::monitorName(),
+                'webmaster@' . $host,
+                Modules_Uptimeify_Settings::getDefaultPackageType(),
+            );
+            Modules_Uptimeify_Settings::setCveServerCustomerPublicId((string) ($customer['publicId'] ?? ''));
+        } catch (Modules_Uptimeify_Api_Exception_ApiException $e) {
+            $this->_status->addMessage('warning', $this->lmsg('settings.cveCustomerFailed', ['error' => $e->getMessage()]));
         }
     }
 
@@ -206,6 +231,14 @@ class SettingsController extends pm_Controller_Action
                 'description' => $this->lmsg('settings.allowPaidQuotaHint'),
             ]);
 
+            // --- CVE monitoring ---
+            $form->addElement('select', Modules_Uptimeify_Settings::KEY_CVE_CUSTOMER, [
+                'label'        => $this->lmsg('settings.cveCustomer'),
+                'multiOptions' => $this->cveCustomerOptions(),
+                'value'        => Modules_Uptimeify_Settings::getCveServerCustomerPublicId(),
+                'description'  => $this->lmsg('settings.cveCustomerHint'),
+            ]);
+
             // --- White-label ---
             $form->addElement('text', Modules_Uptimeify_Settings::KEY_BRAND_NAME, [
                 'label'       => $this->lmsg('settings.brandName'),
@@ -220,6 +253,35 @@ class SettingsController extends pm_Controller_Action
         ]);
 
         return $form;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function cveCustomerOptions(): array
+    {
+        $options = [
+            ''                                          => $this->lmsg('settings.choose'),
+            Modules_Uptimeify_Settings::CVE_CUSTOMER_NEW => $this->lmsg('settings.cveCustomerNew', [
+                'name' => Modules_Uptimeify_Sync_CveSyncService::monitorName(),
+            ]),
+        ];
+        try {
+            foreach (Modules_Uptimeify_Api_Client::fromSettings()->listCustomers(Modules_Uptimeify_Settings::getOrganizationId()) as $c) {
+                $publicId = (string) ($c['publicId'] ?? '');
+                if ($publicId !== '') {
+                    $options[$publicId] = (string) ($c['name'] ?? $publicId);
+                }
+            }
+        } catch (Modules_Uptimeify_Api_Exception_ApiException) {
+            // ignore, the banner reports it
+        }
+        // Keep the stored choice selectable when the list could not be loaded, so saving does not clear it.
+        $stored = Modules_Uptimeify_Settings::getCveServerCustomerPublicId();
+        if ($stored !== '' && !isset($options[$stored])) {
+            $options[$stored] = $stored;
+        }
+        return $options;
     }
 
     /**

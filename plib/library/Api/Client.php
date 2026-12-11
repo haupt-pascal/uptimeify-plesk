@@ -269,6 +269,76 @@ class Modules_Uptimeify_Api_Client
     }
 
     /**
+     * The CVE product catalog (slug, source, branches[].key, supportsVersion).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listCveProducts(): array
+    {
+        return $this->requestAllPages('/api/cve-products', ['perPage' => 200]);
+    }
+
+    /**
+     * @return array<string, mixed> The CVE monitor incl. `products[]` (product.slug, branch, version, minSeverity).
+     */
+    public function getCveMonitor(string $monitorPublicId): array
+    {
+        return $this->request('GET', '/api/cve-monitors/' . rawurlencode($monitorPublicId));
+    }
+
+    /**
+     * Create a CVE monitor. A 409 `monitorAlreadyExists` (same product and branch on another
+     * monitor of this customer) arrives as ApiException with `apiData.existingPublicId`.
+     *
+     * @param list<array<string, string>> $products Entries {productSlug, branch?, version?, minSeverity?}.
+     * @param bool $allowDuplicate Create even if the customer has a CVE monitor sharing a product and branch.
+     * @return array<string, mixed> The created monitor.
+     */
+    public function createCveMonitor(
+        string $customerPublicId,
+        string $name,
+        array $products,
+        bool $allowPaidQuotaUpgrade,
+        bool $allowDuplicate = false,
+    ): array {
+        return $this->request('POST', '/api/cve-monitors', [
+            'json' => [
+                'customerId' => $customerPublicId,
+                'name'       => $name,
+                'products'   => $products,
+            ] + ($allowPaidQuotaUpgrade ? ['allowPaidQuotaUpgrade' => true] : [])
+              + ($allowDuplicate ? ['allowDuplicate' => true] : []),
+        ]);
+    }
+
+    /**
+     * Replace the product list of a CVE monitor (entries with the same product and branch keep their findings).
+     *
+     * @param list<array<string, string>> $products
+     * @return array<string, mixed> The updated monitor.
+     */
+    public function updateCveMonitorProducts(string $monitorPublicId, array $products, bool $allowPaidQuotaUpgrade): array
+    {
+        return $this->request('PATCH', '/api/cve-monitors/' . rawurlencode($monitorPublicId), [
+            'json' => ['products' => $products] + ($allowPaidQuotaUpgrade ? ['allowPaidQuotaUpgrade' => true] : []),
+        ]);
+    }
+
+    /**
+     * What a product count means for the monitor quota (slotsBefore/After, delta, quotaFull, autoUpgrade).
+     *
+     * @return array<string, mixed>
+     */
+    public function cveQuotaPreview(int $productCount, ?string $monitorPublicId = null): array
+    {
+        $query = ['productCount' => $productCount];
+        if ($monitorPublicId !== null && $monitorPublicId !== '') {
+            $query['monitorId'] = $monitorPublicId;
+        }
+        return $this->request('GET', '/api/cve-monitors/quota-preview', ['query' => $query]);
+    }
+
+    /**
      * The rows of a list response, in either of the API's two list forms.
      *
      * On 2027-01-18 the Uptimeify API makes `{items, total, page, perPage}` the default for

@@ -38,6 +38,17 @@ class Modules_Uptimeify_Settings
     public const KEY_BRAND_NAME      = 'brandName';
     public const KEY_AUTO_CREATE_CUSTOMERS = 'autoCreateCustomers';
     public const KEY_SYNC_INTERVAL   = 'syncInterval';
+    public const KEY_CVE_CUSTOMER    = 'cveServerCustomerPublicId';
+    public const KEY_CVE_MONITOR     = 'cveServerMonitorPublicId';
+    public const KEY_CVE_CATALOG     = 'cveCatalogCache';
+    public const KEY_CVE_DUPLICATE   = 'cveDuplicateOf';
+    public const KEY_CVE_CONFIRM     = 'cveConfirmationNeeded';
+
+    /** Settings form value of KEY_CVE_CUSTOMER that asks to create a new "Plesk <hostname>" customer. */
+    public const CVE_CUSTOMER_NEW = '__new__';
+
+    /** KEY_CVE_DUPLICATE value after a 409 that did not name the existing monitor. */
+    public const CVE_DUPLICATE_UNKNOWN = '?';
 
     /** Allowed scheduled-sync frequencies (UI value => cron schedule). */
     public const SYNC_INTERVALS = ['every_15_min', 'every_30_min', 'hourly', 'daily'];
@@ -453,5 +464,86 @@ class Modules_Uptimeify_Settings
             unset($map[(string) $clientId]);
         }
         pm_Settings::set(self::KEY_CUSTOMER_FILTER, json_encode($map, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * The uptimeify customer of the hoster that owns the server CVE monitor ('' = not chosen yet).
+     * Never an end customer: the server monitor would otherwise be billed and notified N times.
+     */
+    public static function getCveServerCustomerPublicId(): string
+    {
+        return (string) pm_Settings::get(self::KEY_CVE_CUSTOMER, '');
+    }
+
+    public static function setCveServerCustomerPublicId(string $publicId): void
+    {
+        if ($publicId !== self::getCveServerCustomerPublicId()) {
+            // A "create anyway" confirmation was given for the previous customer only.
+            self::setCveDuplicateOf('');
+        }
+        pm_Settings::set(self::KEY_CVE_CUSTOMER, $publicId);
+    }
+
+    /**
+     * Public id of the server CVE monitor this extension created ('' = none). Only this monitor
+     * is ever changed by the scheduler.
+     */
+    public static function getCveServerMonitorPublicId(): string
+    {
+        return (string) pm_Settings::get(self::KEY_CVE_MONITOR, '');
+    }
+
+    public static function setCveServerMonitorPublicId(string $publicId): void
+    {
+        pm_Settings::set(self::KEY_CVE_MONITOR, $publicId);
+    }
+
+    /**
+     * Cached CVE product catalog.
+     *
+     * @return array{at:int, items:list<array<string, mixed>>}|null
+     */
+    public static function getCveCatalogCache(): ?array
+    {
+        $decoded = json_decode((string) pm_Settings::get(self::KEY_CVE_CATALOG, ''), true);
+        if (!is_array($decoded) || !is_int($decoded['at'] ?? null) || !is_array($decoded['items'] ?? null)) {
+            return null;
+        }
+        return ['at' => $decoded['at'], 'items' => array_values(array_filter($decoded['items'], 'is_array'))];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     */
+    public static function setCveCatalogCache(array $items, int $at): void
+    {
+        pm_Settings::set(self::KEY_CVE_CATALOG, json_encode(['at' => $at, 'items' => $items], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Public id of the monitor a create attempt collided with (409 monitorAlreadyExists), so the CVE
+     * tab can offer "create anyway". '' when there was no collision.
+     */
+    public static function getCveDuplicateOf(): string
+    {
+        return (string) pm_Settings::get(self::KEY_CVE_DUPLICATE, '');
+    }
+
+    public static function setCveDuplicateOf(string $publicId): void
+    {
+        pm_Settings::set(self::KEY_CVE_DUPLICATE, $publicId);
+    }
+
+    /**
+     * The scheduler found changes that need another quota slot and left them for the admin to apply.
+     */
+    public static function isCveConfirmationNeeded(): bool
+    {
+        return (bool) pm_Settings::get(self::KEY_CVE_CONFIRM, false);
+    }
+
+    public static function setCveConfirmationNeeded(bool $needed): void
+    {
+        pm_Settings::set(self::KEY_CVE_CONFIRM, $needed ? '1' : '');
     }
 }

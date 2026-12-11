@@ -190,3 +190,58 @@ if (!class_exists('pm_Client')) {
         }
     }
 }
+
+if (!class_exists('pm_ProductInfo')) {
+    class pm_ProductInfo
+    {
+        public const OS_CENTOS     = 'CentOS';
+        public const OS_DEBIAN     = 'Debian';
+        public const OS_UBUNTU     = 'Ubuntu';
+        public const OS_REDHAT     = 'RedHat';
+        public const OS_CLOUDLINUX = 'CloudLinux';
+        public const OS_ALMALINUX  = 'AlmaLinux';
+        public const OS_ROCKY      = 'Rocky';
+
+        /** @return string */
+        public static function getVersion()
+        {
+            return '';
+        }
+
+        /** @return string|null */
+        public static function getOsName()
+        {
+            return null;
+        }
+
+        /** @return string|null */
+        public static function getOsVersion()
+        {
+            return null;
+        }
+    }
+}
+
+if (!class_exists('pm_ApiRpc')) {
+    class pm_ApiRpc
+    {
+        /**
+         * @param string|null $protocolVersion
+         * @return pm_ApiRpc
+         */
+        public static function getService($protocolVersion = null)
+        {
+            return new self();
+        }
+
+        /**
+         * @param string|SimpleXMLElement|DOMDocument $request
+         * @param string|null $login
+         * @return SimpleXMLElement
+         */
+        public function call($request, $login = null)
+        {
+            return new SimpleXMLElement('<packet/>');
+        }
+    }
+}

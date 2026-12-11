@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packet version="1.6.9.1">
+  <server>
+    <get>
+      <result>
+        <status>ok</status>
+        <components>
+          <component><name>nginx</name><version>1.26.2-1.debian12.250115.1</version></component>
+          <component><name>apache</name><version>2.4.62-1~deb12u2</version></component>
+          <component><name>mysqlgroup</name><version>1:10.11.6-0+deb12u1</version></component>
+          <component><name>postfix</name><version>3.7.11-0+deb12u1</version></component>
+          <component><name>dovecot</name><version>2.3.21.1-1.debian12.250115.1</version></component>
+          <component><name>proftpd</name><version>1.3.8b-1.debian12.250115.1</version></component>
+          <component><name>bind</name><version>1:9.18.33-1~deb12u2</version></component>
+          <component><name>roundcube</name><version>1.6.9-1.debian12.250115.1</version></component>
+          <component><name>phpmyadmin</name><version>5.2.1-1.debian12.250115.1</version></component>
+          <component><name>qmail</name><version>not installed</version></component>
+          <component><name>webalizer</name><version>2.23.08-1</version></component>
+          <component><name>SSHTerm</name><version>0.2.2-18.0.74</version></component>
+          <component><name></name><version>1.0</version></component>
+          <component><version>9.9</version></component>
+        </components>
+      </result>
+    </get>
+  </server>
+</packet>

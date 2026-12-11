@@ -9,6 +9,8 @@ $orgName   = (string) ($this->orgName ?? '');
         &nbsp;|&nbsp;
         <a href="<?= $this->escape(pm_Context::getActionUrl('filter', 'index')) ?>"><?= $this->escape($this->lmsg('tabs.filter')) ?></a>
         &nbsp;|&nbsp;
+        <a href="<?= $this->escape(pm_Context::getActionUrl('cve', 'index')) ?>"><?= $this->escape($this->lmsg('tabs.cve')) ?></a>
+        &nbsp;|&nbsp;
         <strong><?= $this->escape($this->lmsg('tabs.settings')) ?></strong>
     </p>
 <?php endif; ?>

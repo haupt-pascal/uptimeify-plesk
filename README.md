@@ -54,6 +54,25 @@ inside Plesk; the extension only talks to the uptimeify REST API.
   (`POST /api/customers/:id/ips`); included in the package, bound by its IP quota.
 - **Home widget** — compact "All systems nominal" / "X systems down" panel on
   the Plesk admin home page.
+- **CVE monitor for the server (CVE tab)** - reads the operating system and Plesk
+  version (`pm_ProductInfo`) and the installed components (XML API
+  `<server><get><components/>`), maps them to the CVE product catalog
+  (`GET /api/cve-products`, cached for a day) and shows the suggestion with a quota
+  preview (`GET /api/cve-monitors/quota-preview`). Only after you confirm is one CVE
+  monitor created (`POST /api/cve-monitors`) for the **server customer** chosen in
+  Settings, never for an end customer. A version is only sent where Plesk builds the
+  software itself (Plesk, nginx, Roundcube, phpMyAdmin); distribution packages get
+  the distribution entry instead. CloudLinux 8/9 is watched as AlmaLinux 8/9 with a
+  visible note; products missing from the catalog (Ubuntu 20.04, RHEL, CentOS 7,
+  qmail, Courier) are listed as hints. A `409` `monitorAlreadyExists` (the server
+  customer already has a CVE monitor sharing a product, e.g. of another Plesk server)
+  is never adopted; the tab offers a second, explicit "Create anyway for this server"
+  that retries with `allowDuplicate: true`. The scheduled sync then keeps the products
+  of this one monitor up to date (`PATCH /api/cve-monitors/:id`). It only replaces
+  entries of products the extension detects itself (OS, Plesk, the server components
+  above), keeps entries of all other products and every `minSeverity`, never creates
+  monitors, never takes another quota slot and never sends `allowPaidQuotaUpgrade`: a
+  change that needs another slot waits in the CVE tab for "Apply changes now".
 
 ## How the mirror works (important)
 
@@ -82,13 +101,17 @@ plib/
   controllers/                Plesk MVC controllers
     IndexController.php          Dashboard + AJAX sync/enable/disable/ignore actions
     FilterController.php         Filter tab — customer black/whitelist
+    CveController.php            CVE tab - server CVE monitor suggestion and confirmation
     SettingsController.php       Token, handshake, sync defaults (setup wizard)
   library/
     Settings.php                pm_Settings wrapper (token, mapping, defaults)
     Api/Client.php              Guzzle (PSR-18) uptimeify REST client, 5s timeout
     Api/Exception/*             Typed errors (Unauthorized, QuotaExceeded, …)
     Plesk/DomainRepository.php  Reads local domains via pm_Domain
+    Plesk/SoftwareInventory.php OS, Plesk version and components (pm_ProductInfo, XML API)
+    Cve/CatalogMapper.php       Pure mapping inventory -> CVE monitor products
     Sync/DomainSyncService.php  Core reconcile / enable / disable logic
+    Sync/CveSyncService.php     Server CVE monitor: suggestion, create, scheduled update
   hooks/HomePage.php            Admin home page widget
   scripts/                      sync.php (cron), post-install.php, pre-uninstall.php
   views/scripts/                .phtml templates
@@ -139,6 +162,7 @@ On the **Settings** tab:
 | Default check interval           | 1–60 minutes (minimum depends on the package).                    |
 | Enable scheduled sync            | Hourly job that mirrors customers and adds monitors.              |
 | Monitor server IP (DNSBL)        | Optional blacklist monitoring; included in the package.          |
+| Server customer for CVE monitoring | Your own uptimeify customer that owns the server CVE monitor, or create "Plesk &lt;hostname&gt;". |
 
 ## Development
 
