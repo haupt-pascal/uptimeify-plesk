@@ -62,6 +62,7 @@ final class CveSyncServiceTest extends TestCase
     public function testMaintainPatchesDetectedChangesAndKeepsForeignEntriesAndSeverity(): void
     {
         \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+        \Modules_Uptimeify_Settings::setCveMissingProducts(['proftpd']);
 
         $status = $this->service(
             new Response(200, [], (string) json_encode($this->monitor([
@@ -86,6 +87,70 @@ final class CveSyncServiceTest extends TestCase
                 ['productSlug' => 'php', 'branch' => '8.3', 'version' => '8.3.14', 'minSeverity' => 'high'],
             ],
         ], json_decode((string) $this->sent[1]->getBody(), true));
+    }
+
+    public function testMaintainRemovesAMissingProductOnlyAfterTheSecondRunInARow(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+        unset($this->inventory['components']['nginx']);
+
+        self::assertSame('unchanged', $this->service($this->serverMonitor())->maintain());
+
+        $status = $this->service($this->serverMonitor(), new Response(200, [], '{"publicId":"cve-1"}'))->maintain();
+
+        self::assertSame('updated', $status);
+        self::assertSame(['debian', 'plesk', 'postfix'], $this->patchedSlugs());
+    }
+
+    public function testMaintainStartsCountingAgainWhenTheProductWasBack(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+        $complete = $this->inventory;
+        $partial  = $complete;
+        unset($partial['components']['nginx']);
+
+        foreach ([$partial, $complete, $partial] as $this->inventory) {
+            self::assertSame('unchanged', $this->service($this->serverMonitor())->maintain());
+        }
+    }
+
+    public function testMaintainAppliesOtherChangesWhileAMissingProductIsKept(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+        unset($this->inventory['components']['nginx']);
+        $this->inventory['pleskVersion'] = '18.0.75';
+
+        $status = $this->service($this->serverMonitor(), new Response(200, [], '{"publicId":"cve-1"}'))->maintain();
+
+        self::assertSame('updated', $status);
+        self::assertSame([
+            ['productSlug' => 'debian', 'branch' => '12', 'minSeverity' => 'high'],
+            ['productSlug' => 'plesk', 'version' => '18.0.75', 'minSeverity' => 'high'],
+            ['productSlug' => 'postfix', 'minSeverity' => 'high'],
+            ['productSlug' => 'nginx', 'version' => '1.26.2', 'minSeverity' => 'critical'],
+        ], json_decode((string) $this->sent[1]->getBody(), true)['products']);
+    }
+
+    public function testConfirmedApplyRemovesAMissingProductAtOnce(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+        unset($this->inventory['components']['nginx']);
+
+        $status = $this->service($this->serverMonitor(), new Response(200, [], '{"publicId":"cve-1"}'))->maintain(true);
+
+        self::assertSame('updated', $status);
+        self::assertSame(['debian', 'plesk', 'postfix'], $this->patchedSlugs());
+    }
+
+    public function testANewMonitorDoesNotInheritMissingProducts(): void
+    {
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-0');
+        unset($this->inventory['components']['nginx']);
+        $this->service($this->serverMonitor())->maintain();
+
+        \Modules_Uptimeify_Settings::setCveServerMonitorPublicId('cve-1');
+
+        self::assertSame('unchanged', $this->service($this->serverMonitor())->maintain());
     }
 
     public function testMaintainForgetsAMonitorDeletedAtUptimeify(): void
@@ -251,6 +316,24 @@ final class CveSyncServiceTest extends TestCase
             $products[] = ['id' => $i + 1, 'product' => ['slug' => $slug], 'branch' => $branch, 'version' => $version, 'minSeverity' => $severity];
         }
         return ['publicId' => 'cve-1', 'products' => $products, 'status' => 'active'];
+    }
+
+    private function serverMonitor(): Response
+    {
+        return new Response(200, [], (string) json_encode($this->monitor([
+            ['debian', '12', null, 'high'],
+            ['plesk', null, '18.0.74', 'high'],
+            ['nginx', null, '1.26.2', 'critical'],
+            ['postfix', null, null, 'high'],
+        ])));
+    }
+
+    /** @return list<string> */
+    private function patchedSlugs(): array
+    {
+        $request = $this->sent[count($this->sent) - 1];
+        self::assertSame('PATCH', $request->getMethod());
+        return array_column(json_decode((string) $request->getBody(), true)['products'], 'productSlug');
     }
 
     private function service(Response ...$responses): \Modules_Uptimeify_Sync_CveSyncService
