@@ -6,6 +6,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The package bundles Guzzle 7.19.1 or newer. No change in behaviour.
+
 ## [1.11.0] - 2026-12-11
 
 ### Added
