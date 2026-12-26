@@ -6,6 +6,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- The scheduled sync removes a product from the server CVE monitor only when it is
+  missing in two runs in a row. If Plesk left a component out of a single answer, the
+  product was removed and added again one run later, and advisories published in
+  between were not reported. "Apply changes now" still removes it at once.
+
 ## [1.11.0] - 2026-12-11
 
 ### Added

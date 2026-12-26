@@ -43,6 +43,7 @@ class Modules_Uptimeify_Settings
     public const KEY_CVE_CATALOG     = 'cveCatalogCache';
     public const KEY_CVE_DUPLICATE   = 'cveDuplicateOf';
     public const KEY_CVE_CONFIRM     = 'cveConfirmationNeeded';
+    public const KEY_CVE_MISSING     = 'cveMissingProducts';
 
     /** Settings form value of KEY_CVE_CUSTOMER that asks to create a new "Plesk <hostname>" customer. */
     public const CVE_CUSTOMER_NEW = '__new__';
@@ -496,6 +497,26 @@ class Modules_Uptimeify_Settings
     public static function setCveServerMonitorPublicId(string $publicId): void
     {
         pm_Settings::set(self::KEY_CVE_MONITOR, $publicId);
+        self::setCveMissingProducts([]);
+    }
+
+    /**
+     * Products of the server CVE monitor that the previous scheduled run did not detect.
+     *
+     * @return list<string>
+     */
+    public static function getCveMissingProducts(): array
+    {
+        $decoded = json_decode((string) pm_Settings::get(self::KEY_CVE_MISSING, ''), true);
+        return is_array($decoded) ? array_values(array_filter($decoded, 'is_string')) : [];
+    }
+
+    /**
+     * @param list<string> $slugs
+     */
+    public static function setCveMissingProducts(array $slugs): void
+    {
+        pm_Settings::set(self::KEY_CVE_MISSING, json_encode($slugs, JSON_THROW_ON_ERROR));
     }
 
     /**
