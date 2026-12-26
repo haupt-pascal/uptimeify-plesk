@@ -7,7 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
-- The package bundles Guzzle 7.19.1 or newer. No change in behaviour.
+- The package bundles Guzzle 7.19.1. No change in behaviour.
+- `composer.lock` is now part of the repository. Every build bundles the same library
+  versions instead of the newest ones available that day.
 
 ## [1.11.0] - 2026-12-11
 
