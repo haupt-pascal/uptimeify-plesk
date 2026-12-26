@@ -11,6 +11,10 @@ composer stan     # PHPStan (level 6, against tests/stubs/plesk-sdk.php)
 composer lint     # php-cs-fixer dry run  (composer fix to apply)
 ```
 
+`composer.lock` is committed, so CI and releases use the same versions. Security fixes
+no longer arrive on their own: run `composer audit --locked`, update with
+`composer update <package>` and commit the new lock file.
+
 The Plesk SDK (`pm_*` classes) only exists on a real Plesk server. Locally we
 rely on the lightweight stubs in `tests/stubs/plesk-sdk.php`. Keep the library
 layer (`plib/library`) free of UI/framework coupling so it stays testable.
