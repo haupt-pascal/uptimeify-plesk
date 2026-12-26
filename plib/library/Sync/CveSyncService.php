@@ -135,7 +135,9 @@ class Modules_Uptimeify_Sync_CveSyncService
     }
 
     /**
-     * Bring the stored monitor's products in line with what is detected now.
+     * Bring the stored monitor's products in line with what is detected now. The scheduler removes
+     * a product only when it is missing in two runs in a row: Plesk may leave a component out of a
+     * single answer, and advisories published until the next run would not be reported.
      *
      * @param bool $confirmed The admin clicked "Apply changes now": the change may take another quota
      *                        slot, and the paid-upgrade setting is passed on. The scheduler passes false.
@@ -164,6 +166,10 @@ class Modules_Uptimeify_Sync_CveSyncService
             return 'gone';
         }
 
+        if (!$confirmed && $detected !== []) {
+            $detected = array_merge($detected, self::missingForTheFirstTime($current, $detected));
+        }
+
         $next = self::merge($current, $detected);
         if ($detected === [] || self::sameProducts($current, $next)) {
             Modules_Uptimeify_Settings::setCveConfirmationNeeded(false);
@@ -178,6 +184,26 @@ class Modules_Uptimeify_Sync_CveSyncService
         $this->api->updateCveMonitorProducts($monitorId, $next, $confirmed && Modules_Uptimeify_Settings::isPaidQuotaUpgradeAllowed());
         Modules_Uptimeify_Settings::setCveConfirmationNeeded(false);
         return 'updated';
+    }
+
+    /**
+     * Managed entries of $current whose product is not detected now but was in the previous run.
+     * Remembers the products missing now for the next run.
+     *
+     * @param list<array<string, string>> $current
+     * @param list<array<string, string>> $detected
+     * @return list<array<string, string>>
+     */
+    private static function missingForTheFirstTime(array $current, array $detected): array
+    {
+        $missing = array_diff(
+            array_intersect(array_column($current, 'productSlug'), Modules_Uptimeify_Cve_CatalogMapper::managedSlugs()),
+            array_column($detected, 'productSlug'),
+        );
+        $keep = array_diff($missing, Modules_Uptimeify_Settings::getCveMissingProducts());
+        Modules_Uptimeify_Settings::setCveMissingProducts(array_values($missing));
+
+        return array_values(array_filter($current, static fn (array $e): bool => in_array($e['productSlug'], $keep, true)));
     }
 
     /**
