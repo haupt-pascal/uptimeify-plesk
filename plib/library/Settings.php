@@ -356,7 +356,7 @@ class Modules_Uptimeify_Settings
      * Per Plesk client filter state: clientId => 'sync' (always) | 'skip' (never).
      * A missing entry means "default" (follow the mode).
      *
-     * @return array<string, string>
+     * @return array<int|string, string>
      */
     public static function getCustomerFilter(): array
     {
